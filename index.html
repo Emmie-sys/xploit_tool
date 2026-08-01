@@ -375,6 +375,17 @@
     color: #8696a0;
     letter-spacing: 1px;
   }
+
+  /* Full-page blackout / flicker overlay (covers entire browser viewport) */
+  #glitchOverlay {
+    position: fixed;
+    inset: 0;
+    background: #000;
+    z-index: 99999;
+    pointer-events: none;
+    opacity: 0;
+    display: none;
+  }
 </style>
 </head>
 <body>
@@ -425,6 +436,9 @@
     </div>
   </div>
 
+  <!-- Full-viewport blackout / flicker layer -->
+  <div id="glitchOverlay"></div>
+
 <script>
   const messages = [
     { text: "ACCOUNT CREDENTIALS LOADED...", delay: 1000 },
@@ -451,6 +465,7 @@
   const finalPanel = document.getElementById('finalPanel');
   const countdownEl = document.getElementById('countdown');
   const closingOverlay = document.getElementById('closingOverlay');
+  const glitchOverlay = document.getElementById('glitchOverlay');
 
   let current = 0;
   const total = messages.length;
@@ -559,9 +574,56 @@
         countdownEl.textContent = `Closing in ${count}...`;
       } else {
         clearInterval(timer);
-        closeSession();
+        runGlitchThenClose();
       }
     }, 1000);
+  }
+
+  // Full-page blackout + flicker sequence (\~3 seconds) covering the entire browser viewport
+  function runGlitchThenClose() {
+    glitchOverlay.style.display = 'block';
+
+    // Sequence:
+    // 1) hard blackout
+    // 2) rapid flickering
+    // 3) second hard blackout
+    // 4) final short flicker burst
+    // Total duration ≈ 3 seconds, then proceed to SESSION TERMINATED + close
+
+    const steps = [
+      { opacity: 1, duration: 280 },   // first blackout
+      { opacity: 0, duration: 90 },
+      { opacity: 1, duration: 70 },
+      { opacity: 0, duration: 60 },
+      { opacity: 1, duration: 50 },
+      { opacity: 0, duration: 40 },
+      { opacity: 1, duration: 40 },
+      { opacity: 0, duration: 50 },
+      { opacity: 1, duration: 320 },  // second solid blackout
+      { opacity: 0, duration: 80 },
+      { opacity: 1, duration: 45 },
+      { opacity: 0, duration: 40 },
+      { opacity: 1, duration: 55 },
+      { opacity: 0, duration: 70 },
+      { opacity: 1, duration: 180 },  // final short hold
+      { opacity: 0, duration: 100 }
+    ];
+
+    let i = 0;
+    function nextStep() {
+      if (i >= steps.length) {
+        // Glitch finished → show SESSION TERMINATED and close
+        glitchOverlay.style.display = 'none';
+        closeSession();
+        return;
+      }
+      const step = steps[i++];
+      glitchOverlay.style.opacity = step.opacity;
+      setTimeout(nextStep, step.duration);
+    }
+
+    // Kick off immediately
+    nextStep();
   }
 
   function closeSession() {
